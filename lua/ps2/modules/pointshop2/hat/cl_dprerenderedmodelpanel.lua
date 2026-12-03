@@ -29,15 +29,24 @@ end
 Pointshop2.PreRenderRTPool = Pointshop2.PreRenderRTPool or { free = {}, created = 0 }
 local rtPool = Pointshop2.PreRenderRTPool
 
+local function clearRT( rt )
+	render.PushRenderTarget( rt, 0, 0, 256, 256 )
+		render.Clear( 47, 47, 47, 255, true, true )
+	render.PopRenderTarget( )
+end
+
 local function acquireRT( )
 	local entry = table.remove( rtPool.free )
 	if entry then
+		-- Reused targets still hold the previous panel's icon
+		clearRT( entry.rt )
 		return entry
 	end
 
 	rtPool.created = rtPool.created + 1
 	local uid = "PS2RT_PreRender_" .. rtPool.created
 	local rt = GetRenderTarget( uid, 256, 256 )
+	clearRT( rt )
 	local mat = CreateMaterial( uid .. "mat", "UnlitGeneric", {
 		["$basetexture"] = rt:GetName( ),
 	} )
@@ -55,6 +64,21 @@ end
 local STALE_PAINT_TIME = 0.2
 Pointshop2.PreRenderAttachedPanels = Pointshop2.PreRenderAttachedPanels or setmetatable( {}, { __mode = "k" } )
 local attachedPanels = Pointshop2.PreRenderAttachedPanels
+
+-- Rendering an icon attaches its PAC outfit and draws it for ~10 frames. Opening or
+-- scrolling the inventory can reveal dozens of icons at once, so only a few may be
+-- in progress at a time; the others keep showing their placeholder until a slot frees.
+local MAX_ICONS_IN_PROGRESS = 4
+
+local function iconsInProgress( )
+	local n = 0
+	for panel in pairs( attachedPanels ) do
+		if IsValid( panel ) and panel.pacAttached and not panel.forceRender then
+			n = n + 1
+		end
+	end
+	return n
+end
 
 hook.Add( "Think", "PS2_PreRenderedModelPanel_DetachHidden", function( )
 	if not next( attachedPanels ) then
@@ -168,6 +192,13 @@ function PANEL:Paint( w, h )
 		if self.pacAttached then
 			self:DetachPac( )
 		end
+		self:PaintCached( w, h )
+		return
+	end
+
+	-- Wait for a free render slot before starting; icons already in progress continue
+	if self.pacOutfit and not self.pacAttached and not self.forceRender
+	   and iconsInProgress( ) >= MAX_ICONS_IN_PROGRESS then
 		self:PaintCached( w, h )
 		return
 	end

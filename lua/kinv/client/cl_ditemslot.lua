@@ -75,13 +75,6 @@ function PANEL:Paint( w, h )
         surface.SetDrawColor( 40, 40, 40 )
         surface.DrawRect( 0, 0, w, h )
     end
-
-    self.key = -1
-    for k, v in pairs( self:GetParent( ):GetChildren( ) ) do
-        if v == self then
-            self.key = k
-        end
-    end
 end
 
 --Called when item is removed externally
