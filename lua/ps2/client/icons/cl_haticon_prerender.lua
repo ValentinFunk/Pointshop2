@@ -89,7 +89,13 @@ local function PaintHatIcon(itemClass)
 	local petModel = getPetModel( outfit )
 
 	for k, v in pairs( entity.pac_outfits or {} ) do
-		pac.HookEntityRender( entity, v )
+		if IsValid( v ) then
+			pac.HookEntityRender( entity, v )
+			-- Some PAC3 versions defer owner resolution until the next Think, after this icon is drawn.
+			if v.SetPlayerOwner and not IsValid( v.Owner ) then
+				v:SetPlayerOwner( entity )
+			end
+		end
 	end
 	
 	pac.RenderOverride(entity, "update", true)
@@ -97,6 +103,11 @@ local function PaintHatIcon(itemClass)
 	if not petModel then
 		local viewInfo = itemClass.iconInfo.shop.iconViewInfo
 		entity:SetModel( plyModel )
+		-- Newer PAC3 versions apply legacy bone scales separately from the outfit update.
+		if pac.SetupBones then
+			pac.RenderOverride( entity, "update_legacy_bones" )
+			pac.SetupBones( entity )
+		end
 		cam.Start3D( viewInfo.origin, viewInfo.angles, viewInfo.fov - 20, 0, 0, 512, 512, 5, 4096 )
 			cam.IgnoreZ( true )
 			render.SuppressEngineLighting( true )
